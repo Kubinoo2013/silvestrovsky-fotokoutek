@@ -42,7 +42,7 @@ footer{text-align:center;color:#8f8b94;font-size:.8rem;padding:20px}
  <div class="row" style="margin-top:14px"><button class="primary" id="shoot" disabled>📸 FOTIT</button><button id="reset">Vymazat fotky</button></div>
  <div id="countdown" style="font-size:3rem;text-align:center;color:var(--gold);font-weight:800"></div>
  <h3>Pořízené snímky</h3><div id="shots"></div>
- <div class="row" style="margin-top:14px"><button class="primary" id="makeStrip" disabled>Vytvořit fotopásek</button><button id="share" disabled>Sdílet / uložit</button></div>
+ <div class="row" style="margin-top:14px"><button class="primary" id="makeStrip" disabled>Vytvořit fotopásek</button><button id="share" disabled>Sdílet / uložit</button><button id="emailShare" disabled>✉️ Poslat e-mailem</button></div>
  <canvas id="output" class="hidden"></canvas><img id="result" class="hidden" alt="Hotový fotopásek">
 </section>
 <section class="card hidden" id="camera">
@@ -96,7 +96,7 @@ $('shoot').onclick=async()=>{
  catch(e){status(e.message);}
  $('countdown').textContent='';$('shoot').disabled=!remoteStream;
 };
-$('reset').onclick=()=>{captures=[];$('shots').innerHTML='';$('makeStrip').disabled=true;$('share').disabled=true;$('result').classList.add('hidden');$('output').classList.add('hidden');status('Fotky byly vymazány.');};
+$('reset').onclick=()=>{captures=[];$('shots').innerHTML='';$('makeStrip').disabled=true;$('share').disabled=true;$('emailShare').disabled=true;$('result').classList.add('hidden');$('output').classList.add('hidden');status('Fotky byly vymazány.');};
 function loadImage(blob){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(blob);});}
 $('makeStrip').onclick=async()=>{
  if(!captures.length)return;
@@ -111,12 +111,28 @@ $('makeStrip').onclick=async()=>{
  x.fillStyle='#f4e5b2';x.font='28px system-ui';x.fillText('ŠŤASTNÝ NOVÝ ROK!',W/2,148);
  let y=head;for(const im of imgs){x.save();x.shadowColor='#000';x.shadowBlur=14;x.drawImage(im,pad,y,photoW,photoH);x.restore();y+=photoH+gap;}
  x.fillStyle='#e5c36b';x.font='bold 34px system-ui';x.fillText('NA PAMÁTKU ✨',W/2,H-55);
- c.classList.remove('hidden');$('result').src=c.toDataURL('image/jpeg',.94);$('result').classList.remove('hidden');generatedBlob=await new Promise(r=>c.toBlob(r,'image/jpeg',.94));$('share').disabled=false;
+ c.classList.remove('hidden');$('result').src=c.toDataURL('image/jpeg',.94);$('result').classList.remove('hidden');generatedBlob=await new Promise(r=>c.toBlob(r,'image/jpeg',.94));$('share').disabled=false;$('emailShare').disabled=false;
 };
 $('share').onclick=async()=>{
  if(!generatedBlob)return;const file=new File([generatedBlob],'silvestrovsky-fotopasek.jpg',{type:'image/jpeg'});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Silvestrovský fotopásek'});}else{const a=document.createElement('a');a.href=URL.createObjectURL(generatedBlob);a.download=file.name;a.click();}}
  catch(e){if(e.name!=='AbortError')status('Sdílení se nepodařilo: '+e.message);}
+};
+$('emailShare').onclick=async()=>{
+ if(!generatedBlob)return;
+ const file=new File([generatedBlob],'silvestrovsky-fotopasek.jpg',{type:'image/jpeg'});
+ try{
+  // iPad/iPhone share sheet lets the user choose Mail and attaches the JPEG.
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:'Silvestrovský fotopásek',text:'Fotka ze silvestrovského fotokoutku 🎉'});
+   status('Vyber v nabídce Sdílet aplikaci Mail nebo jinou e-mailovou aplikaci.');
+  }else{
+   const a=document.createElement('a');a.href=URL.createObjectURL(generatedBlob);a.download=file.name;a.click();
+   await wait(500);
+   location.href='mailto:?subject='+encodeURIComponent('Fotka ze silvestrovského fotokoutku')+'&body='+encodeURIComponent('Ahoj!\n\nPřikládám fotku ze silvestrovského fotokoutku.\n\nNejdřív přilož stažený soubor silvestrovsky-fotopasek.jpg.');
+   status('Fotka se stáhla. V e-mailu ji případně přilož jako přílohu.');
+  }
+ }catch(e){if(e.name!=='AbortError')status('Odeslání se nepodařilo: '+e.message);}
 };
 </script>
 </body></html>
