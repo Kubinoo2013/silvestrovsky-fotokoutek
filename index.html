@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Silvestrovský fotokoutek</title>
+<style>
+:root{--gold:#e5c36b;--bg:#101014;--panel:#1b1b22;--muted:#b9b7bf}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#30251a,#101014 55%);color:#fff;font-family:system-ui,-apple-system,sans-serif;min-height:100vh}
+header{text-align:center;padding:22px 14px 12px}h1{margin:0;color:var(--gold);letter-spacing:.08em;font-size:clamp(25px,5vw,42px)}header p{color:var(--muted);margin:7px 0}
+main{width:min(920px,100%);margin:auto;padding:12px;display:grid;gap:14px}.card{background:#1b1b22eF;border:1px solid #55472c;border-radius:18px;padding:16px;box-shadow:0 12px 35px #0005}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grow{flex:1}button,select,input{font:inherit;border-radius:12px;border:1px solid #655634;padding:12px 14px;background:#28252a;color:#fff}button{cursor:pointer;font-weight:650}button.primary{background:linear-gradient(135deg,#e8ca78,#a77b2e);color:#17120a;border:0}button:disabled{opacity:.45;cursor:not-allowed}.small{font-size:.9rem;color:var(--muted)}.hidden{display:none!important}
+#video{width:100%;max-height:52vh;object-fit:contain;background:#080808;border-radius:14px;transform:scaleX(-1)}
+.preview{width:100%;max-height:52vh;object-fit:contain;background:#080808;border-radius:14px}
+.frameChoices{display:flex;gap:9px;flex-wrap:wrap}.frameChoice{min-width:110px;text-align:center;border:2px solid #514735;border-radius:12px;padding:10px;background:#26232a}.frameChoice.active{border-color:var(--gold);box-shadow:0 0 0 2px #e5c36b33}
+#status{padding:10px;border-radius:10px;background:#29262c;color:#f3dda0;min-height:42px}
+#shots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#shots img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:#080808;border:1px solid #514735}
+#result{width:100%;max-width:380px;margin:auto;display:block;border-radius:10px}
+footer{text-align:center;color:#8f8b94;font-size:.8rem;padding:20px}
+</style>
+</head>
+<body>
+<header><h1>SILVESTR 2026</h1><p>Vlastní fotokoutek • zlatá edice ✨</p></header>
+<main>
+<section class="card" id="roleCard">
+ <h2>Jaké zařízení právě používáš?</h2>
+ <p class="small">iPad bude ovládat fotokoutek. iPhone 13 mini bude kamera. Obě zařízení musí mít otevřenou tuto stránku a internet přes Wi‑Fi.</p>
+ <div class="row"><button class="primary" id="controllerBtn">📱 Jsem iPad – ovládání</button><button id="cameraBtn">📷 Jsem iPhone – kamera</button></div>
+</section>
+<section class="card hidden" id="controller">
+ <div class="row"><div class="grow"><h2>Ovládání fotokoutku</h2><p class="small">Na iPhonu otevři stejnou stránku, zvol „iPhone – kamera“ a zadej tento kód.</p></div><div><div class="small">Párovací kód</div><strong id="pairCode" style="font-size:1.8rem;letter-spacing:.15em;color:var(--gold)">------</strong></div></div>
+ <div id="status">Vytvářím spojení…</div>
+ <video id="video" autoplay playsinline muted></video>
+ <h3>Vyber rámeček</h3>
+ <div class="frameChoices">
+  <button class="frameChoice active" data-frame="gold">✨ Zlatý Silvestr</button>
+  <button class="frameChoice" data-frame="confetti">🎉 Konfety</button>
+  <button class="frameChoice" data-frame="midnight">🌙 Půlnoc</button>
+ </div>
+ <div class="row" style="margin-top:14px"><label class="small">Počet fotek <select id="count"><option value="4">4 fotky</option><option value="3">3 fotky</option><option value="1">1 fotka</option></select></label><label class="small">Odpočet <select id="delay"><option value="3">3 sekundy</option><option value="5">5 sekund</option><option value="0">Bez odpočtu</option></select></label></div>
+ <div class="row" style="margin-top:14px"><button class="primary" id="shoot" disabled>📸 FOTIT</button><button id="reset">Vymazat fotky</button></div>
+ <div id="countdown" style="font-size:3rem;text-align:center;color:var(--gold);font-weight:800"></div>
+ <h3>Pořízené snímky</h3><div id="shots"></div>
+ <div class="row" style="margin-top:14px"><button class="primary" id="makeStrip" disabled>Vytvořit fotopásek</button><button id="share" disabled>Sdílet / uložit</button></div>
+ <canvas id="output" class="hidden"></canvas><img id="result" class="hidden" alt="Hotový fotopásek">
+</section>
+<section class="card hidden" id="camera">
+ <h2>iPhone – kamera</h2><p class="small">Zadej šestimístný kód z iPadu. Povol přístup ke kameře. Použij zadní fotoaparát.</p>
+ <div class="row"><input id="codeInput" inputmode="numeric" maxlength="6" placeholder="Kód z iPadu"><button class="primary" id="connect">Připojit</button></div>
+ <div id="cameraStatus" style="margin:12px 0" class="small">Čekám na párovací kód…</div>
+ <video id="localVideo" autoplay playsinline muted class="preview"></video>
+ <p class="small">Nech tuto stránku otevřenou a iPhone polož na stativ. Obraz se přenáší živě do iPadu.</p>
+</section>
+</main><footer>Silvestrovský fotokoutek • prototyp</footer>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let peer=null, currentFrame='gold', captures=[], remoteStream=null, localStream=null, call=null, conn=null, generatedBlob=null;
+function status(t){$('status').textContent=t}
+function randCode(){return String(Math.floor(100000+Math.random()*900000))}
+function show(id){$('roleCard').classList.add('hidden');$(id).classList.remove('hidden')}
+function makePeer(id){return new Peer(id,{debug:1});}
+$('controllerBtn').onclick=()=>{
+ show('controller'); const code=randCode(); $('pairCode').textContent=code;
+ peer=makePeer('silvestr-'+code);
+ peer.on('open',()=>status('Kód je připravený. Zadej ho na iPhonu.'));
+ peer.on('call',incoming=>{call=incoming;incoming.answer();incoming.on('stream',stream=>{remoteStream=stream;$('video').srcObject=stream;$('shoot').disabled=false;status('iPhone je připojený! Můžeš fotit.');});incoming.on('close',()=>{status('Kamera se odpojila.');$('shoot').disabled=true;});});
+ peer.on('error',e=>status('Chyba spojení: '+e.type+'. Obnov stránku a zkus to znovu.'));
+};
+$('cameraBtn').onclick=()=>show('camera');
+$('connect').onclick=async()=>{
+ const code=$('codeInput').value.trim(); if(!/^\d{6}$/.test(code)){ $('cameraStatus').textContent='Zadej šestimístný kód.';return;}
+ try{
+  $('cameraStatus').textContent='Žádám o povolení kamery…';
+  localStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  $('localVideo').srcObject=localStream;
+  peer=makePeer(); peer.on('open',()=>{call=peer.call('silvestr-'+code,localStream);$('cameraStatus').textContent='Připojuji se k iPadu…';call.on('stream',()=>{});call.on('close',()=>$('cameraStatus').textContent='Spojení ukončeno.');});
+  peer.on('error',e=>$('cameraStatus').textContent='Chyba: '+e.type+'. Zkontroluj kód a internet.');
+  $('cameraStatus').textContent='Kamera běží. Nech tuto stránku otevřenou.';
+ }catch(e){$('cameraStatus').textContent='Kameru se nepodařilo spustit: '+e.message+'. Otevři stránku přes HTTPS a povol kameru.';}
+};
+document.querySelectorAll('.frameChoice').forEach(b=>b.onclick=()=>{document.querySelectorAll('.frameChoice').forEach(x=>x.classList.remove('active'));b.classList.add('active');currentFrame=b.dataset.frame;});
+function wait(ms){return new Promise(r=>setTimeout(r,ms))}
+async function captureOne(){
+ const d=Number($('delay').value);for(let n=d;n>0;n--){$('countdown').textContent=n;await wait(1000);}
+ $('countdown').textContent='📸'; await wait(250);
+ const v=$('video');if(!v.videoWidth)throw Error('Obraz z iPhonu zatím není dostupný.');
+ const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+ const ctx=c.getContext('2d');ctx.translate(c.width,0);ctx.scale(-1,1);ctx.drawImage(v,0,0,c.width,c.height);
+ return await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.92));
+}
+$('shoot').onclick=async()=>{
+ $('shoot').disabled=true;const n=Number($('count').value);
+ try{for(let i=0;i<n;i++){const blob=await captureOne();captures.push(blob);const url=URL.createObjectURL(blob);const img=document.createElement('img');img.src=url;$('shots').appendChild(img);}status('Hotovo! Fotky jsou připravené.');$('makeStrip').disabled=false;}
+ catch(e){status(e.message);}
+ $('countdown').textContent='';$('shoot').disabled=!remoteStream;
+};
+$('reset').onclick=()=>{captures=[];$('shots').innerHTML='';$('makeStrip').disabled=true;$('share').disabled=true;$('result').classList.add('hidden');$('output').classList.add('hidden');status('Fotky byly vymazány.');};
+function loadImage(blob){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(blob);});}
+$('makeStrip').onclick=async()=>{
+ if(!captures.length)return;
+ const imgs=await Promise.all(captures.map(loadImage));const W=900,pad=34,gap=20,photoW=W-pad*2,photoH=photoW*3/4,head=170,foot=130;
+ const H=head+imgs.length*photoH+(imgs.length-1)*gap+foot;
+ const c=$('output');c.width=W;c.height=H;const x=c.getContext('2d');
+ x.fillStyle='#101014';x.fillRect(0,0,W,H);
+ if(currentFrame==='gold'){x.strokeStyle='#e5c36b';x.lineWidth=16;x.strokeRect(12,12,W-24,H-24);x.strokeStyle='#8c692d';x.lineWidth=3;x.strokeRect(30,30,W-60,H-60);}
+ if(currentFrame==='confetti'){for(let i=0;i<180;i++){x.fillStyle=['#e5c36b','#f4e5b2','#c77c46','#a5b7d1'][i%4];x.save();x.translate(Math.random()*W,Math.random()*H);x.rotate(Math.random()*6);x.fillRect(0,0,7,18);x.restore();}x.fillStyle='#101014';x.fillRect(35,35,W-70,H-70);}
+ if(currentFrame==='midnight'){x.fillStyle='#101c35';x.fillRect(20,20,W-40,H-40);for(let i=0;i<90;i++){x.fillStyle='#f4e5b2';x.beginPath();x.arc(Math.random()*W,Math.random()*H,2+Math.random()*3,0,Math.PI*2);x.fill();}}
+ x.textAlign='center';x.fillStyle='#e5c36b';x.font='bold 62px system-ui';x.fillText('SILVESTR 2026',W/2,105);
+ x.fillStyle='#f4e5b2';x.font='28px system-ui';x.fillText('ŠŤASTNÝ NOVÝ ROK!',W/2,148);
+ let y=head;for(const im of imgs){x.save();x.shadowColor='#000';x.shadowBlur=14;x.drawImage(im,pad,y,photoW,photoH);x.restore();y+=photoH+gap;}
+ x.fillStyle='#e5c36b';x.font='bold 34px system-ui';x.fillText('NA PAMÁTKU ✨',W/2,H-55);
+ c.classList.remove('hidden');$('result').src=c.toDataURL('image/jpeg',.94);$('result').classList.remove('hidden');generatedBlob=await new Promise(r=>c.toBlob(r,'image/jpeg',.94));$('share').disabled=false;
+};
+$('share').onclick=async()=>{
+ if(!generatedBlob)return;const file=new File([generatedBlob],'silvestrovsky-fotopasek.jpg',{type:'image/jpeg'});
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Silvestrovský fotopásek'});}else{const a=document.createElement('a');a.href=URL.createObjectURL(generatedBlob);a.download=file.name;a.click();}}
+ catch(e){if(e.name!=='AbortError')status('Sdílení se nepodařilo: '+e.message);}
+};
+</script>
+</body></html>
